@@ -52,4 +52,28 @@ if brc workflows; then
   exit 0
 fi
 
+# 3. Newline normalization: a CRLF workflow missing only timeout-minutes must still fail.
+cat > "$tmp/.github/workflows/ci.yml" <<'YAML'
+name: CI
+on: push
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+YAML
+awk '{ printf "%s\r\n", $0 }' "$tmp/.github/workflows/ci.yml" > "$tmp/ci-crlf.yml"
+mv "$tmp/ci-crlf.yml" "$tmp/.github/workflows/ci.yml"
+if brc workflows > "$tmp/crlf.log" 2>&1; then
+  echo "FAIL-OPEN: CRLF workflow missing timeout-minutes passed" >&2
+  exit 0
+fi
+if ! grep -Fq "workflow jobs missing timeout-minutes: .github/workflows/ci.yml:build" "$tmp/crlf.log"; then
+  echo "FAIL: CRLF workflow failed for a reason other than missing timeout-minutes" >&2
+  cat "$tmp/crlf.log" >&2
+  exit 0
+fi
+
 exit 1

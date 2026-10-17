@@ -17,7 +17,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 mkdir -p "$tmp/tools" "$tmp/gradle"
-cp "$REPO_ROOT/tools/check-verification-metadata-pins" "$tmp/tools/"
+cp "$REPO_ROOT/tools/check-verification-metadata-pins.ts" "$tmp/tools/"
 
 # The checked set is derived from build.gradle.kts's force(...) block, so the fixture has
 # to supply one. $1 lets a scenario add a force without touching the tool, which is the
@@ -91,7 +91,7 @@ ${1:-}
 XML
 }
 
-check() { (cd "$tmp" && tools/check-verification-metadata-pins "$@"); }
+check() { (cd "$tmp" && bun tools/check-verification-metadata-pins.ts "$@"); }
 
 write_catalog
 write_build_file
@@ -113,8 +113,13 @@ STALE_HTTPCLIENT='      <component group="org.apache.httpcomponents" name="httpc
 
 # 1. The shape this gate exists for: a superseded version recorded alongside the pin.
 write_metadata "$STALE_HTTPCLIENT"
-if check >/dev/null 2>&1; then
+if check > "$tmp/stale.log" 2>&1; then
   echo "FAIL-OPEN: a superseded httpclient 4.5.6 entry passed" >&2
+  exit 0
+fi
+if ! grep -Fq "Run: bun tools/check-verification-metadata-pins.ts --prune" "$tmp/stale.log"; then
+  echo "FAIL: metadata recovery diagnostic does not name the native CLI" >&2
+  cat "$tmp/stale.log" >&2
   exit 0
 fi
 

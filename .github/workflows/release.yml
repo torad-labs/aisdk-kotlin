@@ -142,8 +142,14 @@ jobs:
             echo "::error::${GITHUB_SHA} on '${RELEASE_LINE}' is not an ancestor of origin/main. Release lines are promoted from main, never committed to directly." >&2
             exit 1
           fi
+      - name: Install Bun for native readiness gate
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.3"
+      - name: Install native XML parser
+        run: sudo apt-get update && sudo apt-get install -y libexpat1
       - name: Beta readiness gate
-        run: tools/beta-readiness-check
+        run: bun tools/beta-readiness-check.ts
 
   verify-apple:
     runs-on: macos-latest
@@ -241,6 +247,12 @@ jobs:
       # release environment cannot be installed.
       - name: Install locked Node tooling
         run: npm ci
+      - name: Install Bun for native hook gates
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.3"
+      - name: Install native XML parser
+        run: sudo apt-get update && sudo apt-get install -y libexpat1
       - name: Architecture gate (ast-grep rules + structural checks)
         id: architecture_gate
         continue-on-error: true
@@ -248,7 +260,7 @@ jobs:
       - name: Beta readiness gate
         id: beta_readiness
         continue-on-error: true
-        run: tools/beta-readiness-check
+        run: bun tools/beta-readiness-check.ts
       - name: Verify checks
         id: gradle_check
         continue-on-error: true

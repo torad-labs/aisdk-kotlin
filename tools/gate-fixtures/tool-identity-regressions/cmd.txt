@@ -1,1 +1,1 @@
-python3 "$REPO_ROOT/.claude/hooks/rules/detect-tool-identity-regressions.py" "$FIXTURE_DIR/src/commonMain/kotlin" --check
+bun "$REPO_ROOT/.claude/hooks/rules/detect-tool-identity-regressions.ts" "$FIXTURE_DIR/src/commonMain/kotlin" --check

@@ -144,6 +144,10 @@ jobs:
         with:
           name: verification-metadata-linux-${{ github.run_id }}
           path: gradle
+      - name: Install Bun for native metadata pruning
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.3"
       - name: Add the Apple-side checksums
         id: regen
         # Resolving the Apple targets is what pulls kotlin-native-prebuilt for this
@@ -163,7 +167,7 @@ jobs:
           # Doing it here, in the read-only leg that already runs PR-head code, lets the
           # published file pass the gate by construction. It is fail-closed: if the build
           # still resolved a pruned version, verification would fail loudly on it.
-          python3 tools/check-verification-metadata-pins --prune
+          bun tools/check-verification-metadata-pins.ts --prune
           if git diff --quiet -- gradle/verification-metadata.xml; then
             echo "verification-metadata.xml unchanged on both platforms"
             echo "changed=false" >> "$GITHUB_OUTPUT"

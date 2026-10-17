@@ -22,12 +22,12 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 mkdir -p "$tmp/tools"
-cp "$REPO_ROOT/tools/beta-readiness-check" "$tmp/tools/beta-readiness-check"
+cp "$REPO_ROOT/tools/beta-readiness-check.ts" "$tmp/tools/beta-readiness-check.ts"
 
 # CI exports GITHUB_REF_NAME on tag builds; release-changelog branches on it. Fixtures
 # must behave identically on a laptop and inside a v*-tag workflow run.
 unset GITHUB_REF_NAME || true
 
 brc() { # brc <only-name> — run one sub-check against the scratch tree
-  python3 "$tmp/tools/beta-readiness-check" --only "$1"
+  bun "$tmp/tools/beta-readiness-check.ts" --only "$1"
 }

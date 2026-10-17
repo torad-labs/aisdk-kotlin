@@ -14,6 +14,10 @@
       "reason": "Invoked by tools/beta-readiness-check, which is wired into ci-gate.sh, ci.yml, and release.yml."
     },
     {
+      "path": "tools/check-detekt-baseline-budget.ts",
+      "reason": "Native counterpart of the approved detekt delegate, invoked by tools/beta-readiness-check.ts. The extensionless entry remains approved until main retires the active original."
+    },
+    {
       "path": "tools/check-parity-claims.mjs",
       "reason": "Invoked by tools/beta-readiness-check, which is wired into ci-gate.sh, ci.yml, and release.yml."
     },

@@ -7,12 +7,9 @@ source "$GATE_FIXTURE_DIR/../beta-readiness-lib.sh"
 # must fail the gate, never crash it or pass it.
 
 if [ "$CASE_KIND" = "compliant" ]; then
-  cat > "$tmp/tools/check-detekt-baseline-budget" <<'SH'
-#!/usr/bin/env bash
-echo "detekt baseline budget OK (fixture stub)"
-exit 0
-SH
-  chmod +x "$tmp/tools/check-detekt-baseline-budget"
+  cat > "$tmp/tools/check-detekt-baseline-budget.ts" <<'TS'
+console.log("detekt baseline budget OK (fixture stub)");
+TS
   brc detekt-budget
   exit 0
 fi
@@ -27,12 +24,10 @@ if brc detekt-budget; then
 fi
 
 # 2. Delegate reports red: the gate must propagate it.
-cat > "$tmp/tools/check-detekt-baseline-budget" <<'SH'
-#!/usr/bin/env bash
-echo "budget exceeded (fixture stub)" >&2
-exit 1
-SH
-chmod +x "$tmp/tools/check-detekt-baseline-budget"
+cat > "$tmp/tools/check-detekt-baseline-budget.ts" <<'TS'
+console.error("budget exceeded (fixture stub)");
+process.exitCode = 1;
+TS
 if brc detekt-budget; then
   echo "FAIL-OPEN: red delegate exit swallowed" >&2
   exit 0

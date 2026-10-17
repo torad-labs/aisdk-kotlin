@@ -386,7 +386,7 @@ kover {
 val detektBaselineBudgetCheck by tasks.registering(Exec::class) {
     description = "Fails if detekt-baseline.xml grows beyond detekt-baseline-budget.json."
     group = LifecycleBasePlugin.VERIFICATION_GROUP
-    commandLine(layout.projectDirectory.file("tools/check-detekt-baseline-budget").asFile.absolutePath)
+    commandLine("bun", layout.projectDirectory.file("tools/check-detekt-baseline-budget.ts").asFile.absolutePath)
     inputs.file(layout.projectDirectory.file("detekt-baseline.xml"))
     inputs.file(layout.projectDirectory.file("detekt-baseline-budget.json"))
     outputs.upToDateWhen { false }

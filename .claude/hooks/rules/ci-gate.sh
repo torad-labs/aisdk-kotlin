@@ -5,7 +5,7 @@
 # for the cross-file classes a per-file hook can't see.
 #
 # Used by .githooks/pre-commit (local) and ci.yml verify job (non-bypassable).
-# Exit 0 = clean, 1 = violation. Pure ast-grep + python; no model.
+# Exit 0 = clean, 1 = violation. Hook gates use native Bun + ast-grep; no model.
 # NOTE: no `pipefail` — `ast-grep scan` exits 1 when it FINDS matches (grep-style),
 # which combined with a `|| fallback` would make a found-violation read as zero
 # (fake-green). Keep scan and the JSON count as separate steps.
@@ -41,9 +41,7 @@ count() {
   local json
   json="$("$AG" scan --rule "$1" $2 --json=compact 2>/dev/null || true)"
   [ -z "$json" ] && { echo 0; return; }
-  printf '%s' "$json" | python3 -c 'import json,sys
-try: print(len(json.load(sys.stdin)))
-except Exception: print(0)'
+  printf '%s' "$json" | bun -e 'try { const value = JSON.parse(await Bun.stdin.text()); console.log(value.length ?? 0); } catch { console.log(0); }'
 }
 
 echo "== architecture gate: error-severity ast-grep rules (LAW) =="
@@ -93,27 +91,27 @@ warning_dirs="src/commonMain/kotlin src/jvmMain/kotlin src/jvmAndAndroidMain/kot
 # Counts are ratcheted by style-rule-count-budget.json so a warning rule BLOCKS on regression
 # without red-gating pre-existing debt. A rule with no budget entry fails closed.
 style_budget=".claude/hooks/rules/style-rule-count-budget.json"
-python3 .claude/hooks/rules/check-style-rule-counts.py "$warning_dirs" || fail=1
+bun .claude/hooks/rules/check-style-rule-counts.ts "$warning_dirs" || fail=1
 
 echo "== non-integrated (internal, cross-file) gate =="
-python3 .claude/hooks/rules/detect-nonintegrated-kotlin.py src --check || fail=1
+bun .claude/hooks/rules/detect-nonintegrated-kotlin.ts src --check || fail=1
 
 echo "== ast-grep rule self-test gate =="
 # Validate both LAW rules and style rules
-python3 .claude/hooks/rules/validate_rules.py "$RULES_DIR" || fail=1
-python3 .claude/hooks/rules/validate_rules.py "$STYLE_DIR" || fail=1
-python3 .claude/hooks/rules/validate_rules.py --manifest .claude/hooks/rules/manifest.json --autofix-registry "$RULES_ROOT/registry.json" || fail=1
-python3 .claude/hooks/rules/validate_rules.py --hunk-mode .claude/hooks/rules/manifest.json || fail=1
+bun .claude/hooks/rules/validate_rules.ts "$RULES_DIR" || fail=1
+bun .claude/hooks/rules/validate_rules.ts "$STYLE_DIR" || fail=1
+bun .claude/hooks/rules/validate_rules.ts --manifest .claude/hooks/rules/manifest.json --autofix-registry "$RULES_ROOT/registry.json" || fail=1
+bun .claude/hooks/rules/validate_rules.ts --hunk-mode .claude/hooks/rules/manifest.json || fail=1
 echo "== ast-grep autofix pre-pass =="
-python3 .claude/hooks/rules/validate_rules.py --apply-autofix "$RULES_ROOT/registry.json" src/commonMain/kotlin src/commonTest/kotlin || exit 1
+bun .claude/hooks/rules/validate_rules.ts --apply-autofix "$RULES_ROOT/registry.json" src/commonMain/kotlin src/commonTest/kotlin || exit 1
 
 echo "== sealed-when codemod =="
 # --check, like the sibling codemods: report violations and RESTORE the tree. Running it in
 # applying mode here wrote rewrites into the working tree and then told the operator to stage
 # whatever it produced — and a rewrite this codemod declines to make by hand is exactly the case
 # where its output should not be blessed sight-unseen.
-if [ -f "dev/codemods/fix_sealed_when.py" ]; then
-  if ! output=$(python3 dev/codemods/fix_sealed_when.py --check src/commonMain 2>&1); then
+if [ -f "dev/codemods/fix_sealed_when.ts" ]; then
+  if ! output=$(bun dev/codemods/fix_sealed_when.ts --check src/commonMain 2>&1); then
     echo "$output" | grep -E "^(Would apply|  Replace|  SKIP|  UNRESOLVED)"
     echo "sealed-when codemod found else branches in sealed whens — expand them by review"
     fail=1
@@ -127,10 +125,10 @@ echo "sealed-when codemod OK: no fixes needed"
 node tools/run-gate-fixtures.mjs || fail=1
 
 echo "== consumer migration rule gate =="
-python3 .claude/hooks/rules/validate_migration_rules.py docs/migrations || fail=1
+bun .claude/hooks/rules/validate_migration_rules.ts docs/migrations || fail=1
 
 echo "== python guard-rule gate =="
-python3 .claude/hooks/rules/validate_python_guard_rules.py || fail=1
+bun .claude/hooks/rules/validate_python_guard_rules.ts || fail=1
 
 echo "== hook policy regression suite =="
 # The PreToolUse policies ARE the edit-time enforcement layer, and nothing ran their tests at
@@ -140,7 +138,7 @@ echo "== hook policy regression suite =="
 # it. Same-checker-twice: the gate now re-runs what the write-time layer relies on.
 hook_suite_fail=0
 hook_suite_count=0
-for hook_test in .claude/hooks/tests/test_*.py; do
+for hook_test in .claude/hooks/tests/test_*.test.ts .codex/hooks/tests/test_*.test.ts; do
   [ -f "$hook_test" ] || continue
   hook_suite_count=$((hook_suite_count + 1))
   # Same scrub as tools/run-gate-fixtures.mjs, for the same reason: under pre-commit, git exports
@@ -157,7 +155,7 @@ for hook_test in .claude/hooks/tests/test_*.py; do
           GIT_ALTERNATE_OBJECT_DIRECTORIES | GIT_AUTHOR_* | GIT_COMMITTER_*) unset "$var" ;;
       esac
     done
-    python3 "$hook_test" 2>&1
+    bun test "./$hook_test" 2>&1
   ); then
     echo "  FAIL $(basename "$hook_test")"
     echo "$output" | tail -5
@@ -172,28 +170,28 @@ if [ "$hook_suite_fail" = 0 ]; then
 fi
 
 echo "== restated measurement detector =="
-python3 .claude/hooks/rules/detect-restated-measurements.py --check || fail=1
+bun .claude/hooks/rules/detect-restated-measurements.ts --check || fail=1
 
 echo "== orphan gate detector =="
-python3 .claude/hooks/rules/detect-orphan-gates.py || fail=1
+bun .claude/hooks/rules/detect-orphan-gates.ts || fail=1
 
 echo "== provider asset-download credential gate =="
-python3 .claude/hooks/rules/detect-provider-asset-credential-leak.py || fail=1
+bun .claude/hooks/rules/detect-provider-asset-credential-leak.ts || fail=1
 
 echo "== tool occurrence identity gate =="
-python3 .claude/hooks/rules/detect-tool-identity-regressions.py src/commonMain/kotlin --check || fail=1
+bun .claude/hooks/rules/detect-tool-identity-regressions.ts src/commonMain/kotlin --check || fail=1
 
 echo "== public data-class budget gate =="
-python3 .claude/hooks/rules/detect-public-data-class-budget.py src/commonMain/kotlin --check || fail=1
+bun .claude/hooks/rules/detect-public-data-class-budget.ts src/commonMain/kotlin --check || fail=1
 
 echo "== beta readiness gate =="
-tools/beta-readiness-check || fail=1
+bun tools/beta-readiness-check.ts || fail=1
 
 echo "== release workflow trust gate =="
-python3 .claude/hooks/rules/detect-release-workflow-trust.py .github/workflows/release.yml --check || fail=1
+bun .claude/hooks/rules/detect-release-workflow-trust.ts .github/workflows/release.yml --check || fail=1
 
 echo "== verification-metadata pin gate =="
-tools/check-verification-metadata-pins || fail=1
+bun tools/check-verification-metadata-pins.ts || fail=1
 
 if [ "$fail" != 0 ]; then
   echo ""
