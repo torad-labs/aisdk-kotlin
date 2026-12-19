@@ -17,7 +17,7 @@
 # hope. Bumped by Dependabot's `docker` ecosystem, added to .github/dependabot.yml in the
 # same change: a pin with nothing to move it forward is a base image that silently stops
 # receiving security updates, which is worse than the tag it replaced.
-FROM gcr.io/oss-fuzz-base/base-builder-jvm@sha256:bd13a763de1a0fb22099442094e7e0049657a8c47f01e9d7af8bb849e0ad4699
+FROM gcr.io/oss-fuzz-base/base-builder-jvm@sha256:5c6be8666d498c3b7bc7ae51383d11ad92790e30d2e657659289013a072c1aeb
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends openjdk-21-jdk && \
